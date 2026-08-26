@@ -1,0 +1,16 @@
+services:
+  logistics-agent:
+    build: .
+    environment:
+      PORT: 8787
+      LOGISTICS_ADAPTER: mock
+    ports:
+      - "8787:8787"
+
+  # Fleetbase is intentionally not bundled as a half-configured platform.
+  # Run Fleetbase separately, then switch the app to:
+  #
+  # environment:
+  #   LOGISTICS_ADAPTER: fleetbase
+  #   FLEETBASE_BASE_URL: http://fleetbase-api:8000
+  #   FLEETBASE_API_KEY: your-key

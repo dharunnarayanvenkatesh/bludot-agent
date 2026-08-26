@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Logistics AI Agent POC</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="workspace" aria-label="Logistics operations agent">
+        <header class="topbar">
+          <div>
+            <h1>Logistics Ops Agent</h1>
+            <p>Pi-style tool harness with Fleetbase and mock adapters</p>
+          </div>
+          <span class="status">Mock backend ready</span>
+        </header>
+
+        <div id="messages" class="messages" aria-live="polite"></div>
+
+        <form id="chatForm" class="composer">
+          <input
+            id="messageInput"
+            autocomplete="off"
+            value="What's happening with ABC123?"
+            aria-label="Message"
+          />
+          <button type="submit">Send</button>
+        </form>
+      </section>
+
+      <aside class="tools">
+        <h2>Tool Calls</h2>
+        <div id="toolCalls" class="tool-list"></div>
+      </aside>
+    </main>
+    <script src="/main.js"></script>
+  </body>
+</html>
