@@ -1,12 +1,7 @@
 import http from "node:http";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { createRuntimeAgent } from "./runtime.mjs";
 
-const dirname = path.dirname(fileURLToPath(import.meta.url));
-const uiDir = path.resolve(dirname, "../ui");
-const port = Number(process.env.PORT ?? 8787);
+const port = Number(process.env.PORT ?? 3000);
 const agent = createRuntimeAgent();
 
 const server = http.createServer(async (request, response) => {
@@ -17,23 +12,41 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
+    if (request.method === "GET" && request.url === "/api/dashboard") {
+      sendJson(response, agent.snapshot());
+      return;
+    }
+
+    if (request.method === "POST" && request.url === "/api/approvals/route-change/approve") {
+      sendJson(response, await agent.approveRouteChange());
+      return;
+    }
+
+    if (request.method === "POST" && request.url === "/api/tasks/resolve") {
+      const body = await readJson(request);
+      sendJson(response, agent.resolveTask(String(body.id ?? "")));
+      return;
+    }
+
+    if (request.method === "POST" && request.url === "/api/exceptions/resolve") {
+      const body = await readJson(request);
+      sendJson(response, agent.resolveException(String(body.id ?? "")));
+      return;
+    }
+
     if (request.method === "GET" && request.url?.startsWith("/api/health")) {
       sendJson(response, { ok: true, adapter: "mock" });
       return;
     }
 
-    const file = request.url === "/" ? "index.html" : request.url?.replace(/^\//, "") ?? "index.html";
-    const safeFile = path.normalize(file).replace(/^(\.\.[/\\])+/, "");
-    const data = await readFile(path.join(uiDir, safeFile));
-    response.writeHead(200, { "Content-Type": contentType(safeFile) });
-    response.end(data);
+    sendJson(response, { error: "Not found" }, 404);
   } catch (error) {
     sendJson(response, { error: error instanceof Error ? error.message : "Unknown error" }, 500);
   }
 });
 
 server.listen(port, () => {
-  console.log(`Logistics AI Agent POC listening on http://localhost:${port}`);
+  console.log(`Bludot API listening on http://localhost:${port}`);
 });
 
 async function readJson(request) {
@@ -45,10 +58,4 @@ async function readJson(request) {
 function sendJson(response, value, status = 200) {
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(JSON.stringify(value, null, 2));
-}
-
-function contentType(file) {
-  if (file.endsWith(".css")) return "text/css";
-  if (file.endsWith(".js")) return "text/javascript";
-  return "text/html";
 }

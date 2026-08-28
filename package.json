@@ -5,8 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "node src/api/server.mjs",
-    "build": "node --check src/api/server.mjs && node --check src/api/demo.mjs",
+    "dev:web": "node src/web/server.mjs",
+    "build": "node --check src/api/server.mjs && node --check src/api/demo.mjs && node --check src/api/runtime.mjs && node --check src/web/server.mjs && node --check src/worker/worker.mjs",
     "start": "node src/api/server.mjs",
+    "start:api": "node src/api/server.mjs",
+    "start:web": "node src/web/server.mjs",
+    "start:worker": "node src/worker/worker.mjs",
     "demo": "node src/api/demo.mjs"
   },
   "dependencies": {},

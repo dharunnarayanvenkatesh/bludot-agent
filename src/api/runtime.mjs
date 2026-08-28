@@ -68,6 +68,19 @@ export function createRuntimeAgent() {
   let pendingApproval = null;
 
   return {
+    snapshot: () => adapter.dashboard_snapshot({ pendingApproval }),
+    resolveTask: (id) => adapter.task_resolve({ id }),
+    resolveException: (id) => adapter.exception_resolve({ id }),
+    approveRouteChange: async () => {
+      if (!pendingApproval) {
+        return { ok: false, message: "No route change is waiting for approval." };
+      }
+      const approval = pendingApproval;
+      pendingApproval = null;
+      const toolCalls = [];
+      const route = await call(adapter, "route_change", "HIGH_RISK_WRITE", approval, toolCalls);
+      return { ok: true, message: `Approved and changed route to ${route.name}.`, route, toolCalls };
+    },
     async handle(message) {
       const normalized = message.toLowerCase();
       const shipmentId = extractShipmentId(message) ?? "ABC123";
@@ -105,7 +118,7 @@ export function createRuntimeAgent() {
         }, toolCalls);
         const options = await call(adapter, "shipment_route_options", "READ", { id: shipmentId }, toolCalls);
         const best = options[0];
-        if (best) pendingApproval = { shipmentId, routeId: best.id };
+        if (best) pendingApproval = { shipmentId, routeId: best.id, requestedAt: new Date().toISOString() };
         return {
           message: [
             `Handled the safe actions for ${shipmentId}:`,
@@ -139,8 +152,106 @@ function createMockAdapter() {
   const shipment = structuredClone(initialShipment);
   let route = structuredClone(currentRoute);
   const timeline = structuredClone(initialTimeline);
+  const exceptions = [
+    {
+      id: "ex-seed-1",
+      shipmentId: "ABC123",
+      type: "document_missing",
+      severity: "critical",
+      status: "open",
+      summary: "Export Declaration missing before Colombo transshipment cutoff.",
+      createdAt: "2026-08-25T09:10:00+05:30",
+    },
+    {
+      id: "ex-seed-2",
+      shipmentId: "XYZ789",
+      type: "weather_delay",
+      severity: "warning",
+      status: "monitoring",
+      summary: "Feeder delayed by 9 hours due to weather. ETA refreshed.",
+      createdAt: "2026-08-25T16:30:00+05:30",
+    },
+  ];
+  const tasks = [
+    {
+      id: "task-seed-1",
+      shipmentId: "ABC123",
+      title: "Request Export Declaration from shipper",
+      owner: "Documentation desk",
+      dueAt: "2026-08-26T11:00:00+05:30",
+      status: "open",
+      details: "Needed before Colombo transshipment cutoff.",
+    },
+    {
+      id: "task-seed-2",
+      shipmentId: "XYZ789",
+      title: "Confirm weather delay ETA with carrier",
+      owner: "Carrier desk",
+      dueAt: "2026-08-26T15:00:00+05:30",
+      status: "in_progress",
+      details: "Check if vessel delay remains within customer delivery window.",
+    },
+  ];
 
   return {
+    dashboard_snapshot: ({ pendingApproval } = {}) => ({
+      shipments: [
+        structuredClone(shipment),
+        {
+          id: "XYZ789",
+          status: "delayed",
+          origin: "Shanghai",
+          destination: "Los Angeles",
+          currentLocation: "Shanghai Port",
+          expectedDeparture: "2026-08-25T08:00:00+08:00",
+          actualDeparture: "2026-08-25T17:00:00+08:00",
+          documents: [],
+          risks: ["Weather delay could push final ETA by 9 hours."],
+          activeExceptionIds: ["ex-seed-2"],
+          taskIds: ["task-seed-2"],
+          selectedRouteId: "route-sha-lax",
+        },
+        {
+          id: "DEF456",
+          status: "in_transit",
+          origin: "Dubai",
+          destination: "Hamburg",
+          currentLocation: "Arabian Sea",
+          expectedDeparture: "2026-08-25T20:00:00+04:00",
+          actualDeparture: "2026-08-25T20:18:00+04:00",
+          documents: [],
+          risks: ["Temperature deviation stabilized after 15 minutes."],
+          activeExceptionIds: [],
+          taskIds: [],
+          selectedRouteId: "route-dxb-ham",
+        },
+      ],
+      exceptions: structuredClone(exceptions),
+      tasks: structuredClone(tasks),
+      approvals: pendingApproval
+        ? [
+            {
+              id: "approval-route-abc123",
+              type: "route_change",
+              shipmentId: pendingApproval.shipmentId,
+              routeId: pendingApproval.routeId,
+              status: "pending",
+              requestedAt: pendingApproval.requestedAt ?? new Date().toISOString(),
+              summary: "Change ABC123 to the Colombo -> Dubai -> Rotterdam recovery route.",
+              impact: "Restores 9h connection buffer with +18h ETA impact.",
+            },
+          ]
+        : [],
+      route,
+      routeOptions: [alternateRoute],
+      timeline: structuredClone(timeline),
+      summary: {
+        critical: exceptions.filter((item) => item.status !== "resolved" && item.severity === "critical").length,
+        moderate: exceptions.filter((item) => item.status !== "resolved" && item.severity !== "critical").length,
+        tasksOpen: tasks.filter((item) => item.status !== "done").length,
+        approvalsPending: pendingApproval ? 1 : 0,
+      },
+    }),
     shipment_get: ({ id }) => id.toUpperCase() === shipment.id ? structuredClone(shipment) : null,
     shipment_timeline: ({ id }) => id.toUpperCase() === shipment.id ? structuredClone(timeline) : [],
     shipment_route: ({ id }) => id.toUpperCase() === shipment.id ? structuredClone(route) : null,
@@ -149,14 +260,44 @@ function createMockAdapter() {
       const id = `ex-${shipment.activeExceptionIds.length + 1}`;
       shipment.status = "exception";
       shipment.activeExceptionIds.push(id);
+      exceptions.unshift({
+        id,
+        shipmentId: input.shipmentId,
+        type: input.type,
+        severity: input.severity,
+        status: "open",
+        summary: input.summary,
+        createdAt: new Date().toISOString(),
+      });
       timeline.unshift({ id: `evt-ex-${id}`, shipmentId: input.shipmentId, at: new Date().toISOString(), location: "Operations desk", type: "exception_created", message: input.summary, severity: input.severity });
       return { id, input };
     },
     task_create: (input) => {
       const id = `task-${shipment.taskIds.length + 1}`;
       shipment.taskIds.push(id);
+      tasks.unshift({
+        id,
+        shipmentId: input.shipmentId,
+        title: input.title,
+        owner: input.owner,
+        dueAt: input.dueAt,
+        status: "open",
+        details: input.details,
+      });
       timeline.unshift({ id: `evt-task-${id}`, shipmentId: input.shipmentId, at: new Date().toISOString(), location: "Operations desk", type: "task_created", message: `Task created: ${input.title}`, severity: "info" });
       return { id, input };
+    },
+    task_resolve: ({ id }) => {
+      const task = tasks.find((item) => item.id === id);
+      if (!task) return { ok: false, message: `Task ${id} not found.` };
+      task.status = "done";
+      return { ok: true, task: structuredClone(task) };
+    },
+    exception_resolve: ({ id }) => {
+      const exception = exceptions.find((item) => item.id === id);
+      if (!exception) return { ok: false, message: `Exception ${id} not found.` };
+      exception.status = "resolved";
+      return { ok: true, exception: structuredClone(exception) };
     },
     route_change: ({ shipmentId, routeId }) => {
       if (shipmentId.toUpperCase() !== shipment.id || routeId !== alternateRoute.id) throw new Error("Route option is not available.");

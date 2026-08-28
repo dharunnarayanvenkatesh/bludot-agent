@@ -1,16 +1,88 @@
 services:
-  logistics-agent:
-    build: .
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
     environment:
       PORT: 8787
-      LOGISTICS_ADAPTER: mock
+      API_BASE_URL: http://api:3000
+    depends_on:
+      api:
+        condition: service_healthy
     ports:
-      - "8787:8787"
+      - "127.0.0.1:8787:8787"
 
-  # Fleetbase is intentionally not bundled as a half-configured platform.
-  # Run Fleetbase separately, then switch the app to:
-  #
-  # environment:
-  #   LOGISTICS_ADAPTER: fleetbase
-  #   FLEETBASE_BASE_URL: http://fleetbase-api:8000
-  #   FLEETBASE_API_KEY: your-key
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      PORT: 3000
+      LOGISTICS_ADAPTER: mock
+      DATABASE_URL: postgres://bludot:bludot@postgres:5432/bludot
+      REDIS_URL: redis://redis:6379
+      MAILHOG_SMTP_HOST: mailhog
+      MAILHOG_SMTP_PORT: 1025
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    environment:
+      WORKER_NAME: bludot-worker
+      DATABASE_URL: postgres://bludot:bludot@postgres:5432/bludot
+      REDIS_URL: redis://redis:6379
+      MAILHOG_SMTP_HOST: mailhog
+      MAILHOG_SMTP_PORT: 1025
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bludot
+      POSTGRES_PASSWORD: bludot
+      POSTGRES_DB: bludot
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bludot -d bludot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
+volumes:
+  postgres-data:

@@ -3,38 +3,131 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Logistics AI Agent POC</title>
+    <title>Bludot Agent</title>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <main class="app">
-      <section class="workspace" aria-label="Logistics operations agent">
-        <header class="topbar">
-          <div>
-            <h1>Logistics Ops Agent</h1>
-            <p>Pi-style tool harness with Fleetbase and mock adapters</p>
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">B</div>
+        <strong>BLUDOT</strong>
+      </div>
+
+      <nav class="nav">
+        <a class="nav-link" href="#" data-view="shipments"><span class="material-symbols-outlined">local_shipping</span>Shipments</a>
+        <a class="nav-link active" href="#" data-view="exceptions"><span class="material-symbols-outlined">warning</span>Exceptions</a>
+        <a class="nav-link" href="#" data-view="approvals"><span class="material-symbols-outlined">verified</span>Approvals</a>
+        <a class="nav-link" href="#" data-view="tasks"><span class="material-symbols-outlined">assignment</span>Tasks</a>
+      </nav>
+
+      <div class="support">
+        <p>Support</p>
+        <a href="#"><span class="material-symbols-outlined">help</span>Help Center</a>
+      </div>
+    </aside>
+
+    <div class="app-frame">
+      <header class="topbar">
+        <label class="search">
+          <span class="material-symbols-outlined">search</span>
+          <input placeholder="Search shipments, containers, routes..." type="search" />
+        </label>
+        <div class="top-actions">
+          <button class="icon-button" type="button" aria-label="Notifications">
+            <span class="material-symbols-outlined">notifications</span>
+            <i></i>
+          </button>
+          <div class="profile">
+            <span><strong>Alex Marshall</strong><small>Ops Lead</small></span>
+            <div class="avatar" aria-hidden="true">AM</div>
           </div>
-          <span class="status">Mock backend ready</span>
-        </header>
+        </div>
+      </header>
 
-        <div id="messages" class="messages" aria-live="polite"></div>
+      <main class="page">
+        <div class="page-bg" aria-hidden="true"></div>
 
-        <form id="chatForm" class="composer">
-          <input
-            id="messageInput"
-            autocomplete="off"
-            value="What's happening with ABC123?"
-            aria-label="Message"
-          />
-          <button type="submit">Send</button>
-        </form>
-      </section>
+        <section class="page-heading">
+          <div>
+            <h1>Exception Management</h1>
+            <p>Monitor active disruptions, approve recovery actions, and let the agent handle safe operations.</p>
+          </div>
+          <div class="heading-actions">
+            <button class="secondary-action" type="button"><span class="material-symbols-outlined">filter_list</span>Filter View</button>
+            <button class="primary-action" type="button"><span class="material-symbols-outlined">download</span>Export Report</button>
+          </div>
+        </section>
 
-      <aside class="tools">
-        <h2>Tool Calls</h2>
-        <div id="toolCalls" class="tool-list"></div>
-      </aside>
-    </main>
+        <section class="risk-summary" aria-label="Risk summary">
+          <article class="summary-card critical" data-view="exceptions">
+            <span>Critical Risk</span>
+            <div><strong>1</strong><em>Shipment</em></div>
+            <p>Requires immediate action to protect the Colombo connection.</p>
+          </article>
+          <article class="summary-card moderate" data-view="shipments">
+            <span>Moderate Risk</span>
+            <div><strong>3</strong><em>Shipments</em></div>
+            <p>Potential issues identified, monitor closely.</p>
+          </article>
+          <article class="summary-card low" data-view="tasks">
+            <span>Low Risk</span>
+            <div><strong>12</strong><em>Shipments</em></div>
+            <p>Minor deviations likely to self-resolve.</p>
+          </article>
+          <article class="summary-card action" data-view="approvals">
+            <span class="material-symbols-outlined">task_alt</span>
+            <strong>Resolve Minor</strong>
+            <p>Auto-clear low-risk flags after review.</p>
+          </article>
+        </section>
+
+        <section class="content-grid">
+          <section class="work-column" aria-label="Workspace">
+            <div class="section-row">
+              <h2 id="viewTitle">Active Exceptions</h2>
+              <button id="viewAction" class="chip-button" type="button"><span class="material-symbols-outlined">sort</span>Sort: Priority</button>
+            </div>
+            <div id="viewContent" class="view-content"></div>
+          </section>
+
+          <aside class="side-column" aria-label="Agent and analytics">
+            <section class="agent-panel">
+              <div class="section-row compact">
+                <div>
+                  <h2>Ops Agent</h2>
+                  <p>Tool-bound investigation</p>
+                </div>
+                <span class="status-pill">Mock</span>
+              </div>
+              <div id="messages" class="messages" aria-live="polite"></div>
+              <form id="chatForm" class="composer">
+                <input id="messageInput" autocomplete="off" value="What's happening with ABC123?" aria-label="Message" />
+                <button class="primary-action" type="submit"><span class="material-symbols-outlined">send</span>Send</button>
+              </form>
+            </section>
+
+            <section class="analytics-card">
+              <h2>Risk Distribution</h2>
+              <div class="progress-row"><span>Documentation</span><strong>45%</strong><div><i style="width: 45%"></i></div></div>
+              <div class="progress-row"><span>Carrier Delays</span><strong>30%</strong><div><i style="width: 30%"></i></div></div>
+              <div class="progress-row"><span>Customs Holds</span><strong>15%</strong><div><i style="width: 15%"></i></div></div>
+            </section>
+
+            <section class="tools">
+              <div class="section-row compact">
+                <div>
+                  <h2>Tool Audit</h2>
+                  <p>Latest agent turn</p>
+                </div>
+              </div>
+              <div id="toolCalls" class="tool-list"></div>
+            </section>
+          </aside>
+        </section>
+      </main>
+    </div>
+
     <script src="/main.js"></script>
   </body>
 </html>

@@ -8,6 +8,19 @@ User -> Pi Agent Runtime -> Logistics Tools -> LogisticsAdapter -> Fleetbase or 
 
 The mock backend is the default so the end-to-end flow works immediately. Fleetbase integration is implemented as an opt-in HTTP adapter.
 
+## Architecture Direction
+
+This product now uses Eclipse Cargo Tracker as its domain architecture reference:
+
+- [High-level design](docs/architecture/high-level-design.md)
+- [Architecture notes](docs/architecture/README.md)
+- [Domain model](docs/architecture/domain-model.md)
+- [Container design](docs/architecture/containers.md)
+- [Agent safety model](docs/architecture/agent-safety.md)
+- [Implementation roadmap](docs/architecture/implementation-roadmap.md)
+
+The important idea: keep the agent thin and tool-bound, then build the logistics backend around shipment, route plan, leg, tracking event, exception, task, and approval concepts.
+
 ## What Works
 
 - Ask what is happening with shipment `ABC123`.
@@ -43,6 +56,25 @@ Docker:
 
 ```bash
 docker compose up --build
+```
+
+This starts the local product stack:
+
+```text
+web       http://localhost:8787
+api       http://localhost:3000/api/health
+worker    background event/risk worker placeholder
+postgres  localhost:5432
+redis     localhost:6379
+mailhog   http://localhost:8025
+```
+
+Only local loopback ports are published. Postgres, Redis, and Mailhog are for local development.
+
+Stop everything:
+
+```bash
+docker compose down
 ```
 
 ## Pi Integration
@@ -121,6 +153,8 @@ src/adapters/types.ts           LogisticsAdapter interface
 src/adapters/mock/              Working mock backend
 src/adapters/fleetbase/         Fleetbase adapter
 src/api/                        Simple HTTP API and scripted demo
+src/web/                        Static UI server and API proxy
+src/worker/                     Background worker container entrypoint
 src/agent/                      Thin logistics agent orchestration
 src/ui/                         Minimal chat UI
 docker-compose.yml
